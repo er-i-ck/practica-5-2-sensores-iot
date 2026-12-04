@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  CABIN_BLOCKED_MESSAGE,
   COMMAND_CODES,
   DEFAULT_SENSOR_CONFIG,
   maskTokenInText
@@ -115,19 +114,19 @@ test('2. Orientación neutral, sin calibrar, límites 10°/15°, EMA e histéres
   assert.equal(res.commandCode, COMMAND_CODES.PARAR);
 });
 
-test('3. Mapeo completo de orugas (1..4), inversión de ejes y remapeo de pantalla (0, 90, 180, 270/-90)', () => {
+test('3. Mapeo de desplazamiento (1, 2, 8, 9), inversión de ejes y remapeo de pantalla (0, 90, 180, 270/-90)', () => {
   assert.equal(normalizeScreenAngle(-90), 270);
   const cal = createOrientationCalibration({ alpha: 0, beta: 0, gamma: 0, timestampMs: 100 });
   const cfg = { emaAlpha: 1, trackDeadzoneDeg: 10 };
 
-  // Retrato 0°: gamma +15 -> GIRAR_DERECHA (4); gamma -15 -> GIRAR_IZQUIERDA (3)
+  // Retrato 0°: gamma +15 -> DIAG_DER (9); gamma -15 -> DIAG_IZQ (8)
   assert.equal(
     evaluateOrientation({ alpha: 0, beta: 0, gamma: 15, screenAngle: 0, timestampMs: 110 }, cal, cfg).commandCode,
-    COMMAND_CODES.GIRAR_DERECHA
+    COMMAND_CODES.DIAG_DER
   );
   assert.equal(
     evaluateOrientation({ alpha: 0, beta: 0, gamma: -15, screenAngle: 0, timestampMs: 110 }, cal, cfg).commandCode,
-    COMMAND_CODES.GIRAR_IZQUIERDA
+    COMMAND_CODES.DIAG_IZQ
   );
   // Retrato 0°: beta +15 -> RETROCEDER (2)
   assert.equal(
@@ -202,49 +201,74 @@ test('4. Conflicto simultáneo entre ejes sin dominancia -> PARAR (5), y valores
   assert.equal(stale.commandCode, COMMAND_CODES.PARAR);
 });
 
-test('5. Bloqueo documentado de giro de cabina en catálogo real RDS (13 comandos) y OCP', () => {
+test('5. Giro de cabina activo en RDS (3/4) por eje alpha y deshabilitación selectiva de eje gamma (8/9)', () => {
   const realCatalog = resolveActiveCatalog(REAL_13_COMMANDS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14]);
   assert.equal(realCatalog.allowedCodes.size, 13);
   assert.equal(realCatalog.allowedCodes.has(10), false);
-  assert.equal(realCatalog.cabinSupport.supported, false);
-  assert.equal(realCatalog.cabinSupport.reason, CABIN_BLOCKED_MESSAGE);
+  assert.equal(realCatalog.cabinSupport.supported, true);
+  assert.equal(realCatalog.cabinSupport.leftCode, COMMAND_CODES.GIRAR_IZQUIERDA);
+  assert.equal(realCatalog.cabinSupport.rightCode, COMMAND_CODES.GIRAR_DERECHA);
+  assert.equal(realCatalog.lateralSupport.supported, true);
 
   const cal = createOrientationCalibration({ alpha: 0, beta: 0, gamma: 0, timestampMs: 100 });
-  const cabinAttempt = evaluateOrientation(
+
+  // Alpha +24° -> GIRAR_IZQUIERDA (3) habilitado en catálogo RDS
+  const cabinLeft = evaluateOrientation(
     { alpha: 24, beta: 0, gamma: 0, timestampMs: 120 },
     cal,
     {
       emaAlpha: 1,
       cabinDeadzoneDeg: 15,
-      allowedCodes: realCatalog.allowedCodes,
-      cabinSupport: realCatalog.cabinSupport
+      allowedCodes: realCatalog.allowedCodes
     }
   );
-  assert.equal(cabinAttempt.gestureId, 'CABINA_IZQUIERDA');
-  assert.equal(cabinAttempt.catalogBlocked, true);
-  assert.equal(cabinAttempt.blockedReason, CABIN_BLOCKED_MESSAGE);
-  assert.equal(cabinAttempt.commandCode, COMMAND_CODES.PARAR);
+  assert.equal(cabinLeft.gestureId, 'GIRAR_IZQUIERDA');
+  assert.equal(cabinLeft.catalogBlocked, false);
+  assert.equal(cabinLeft.commandCode, COMMAND_CODES.GIRAR_IZQUIERDA);
 
-  // Verificación OCP: si un catálogo futuro incluye cabina, el motor la habilita dinámicamente
-  const futureCatalog = resolveActiveCatalog([
-    ...REAL_13_COMMANDS,
-    { id_comando: 15, codigo: 15, nombre: 'CABINA_IZQUIERDA', activo: 1 },
-    { id_comando: 16, codigo: 16, nombre: 'CABINA_DERECHA', activo: 1 }
-  ]);
-  assert.equal(futureCatalog.cabinSupport.supported, true);
-  const cabinSupportedEval = evaluateOrientation(
+  // Alpha 340° (-20° circular) -> GIRAR_DERECHA (4)
+  const cabinRight = evaluateOrientation(
     { alpha: 340, beta: 0, gamma: 0, timestampMs: 130 },
     cal,
     {
       emaAlpha: 1,
       cabinDeadzoneDeg: 15,
-      allowedCodes: futureCatalog.allowedCodes,
-      cabinSupport: futureCatalog.cabinSupport
+      allowedCodes: realCatalog.allowedCodes
     }
   );
-  assert.equal(cabinSupportedEval.gestureId, 'CABINA_DERECHA');
-  assert.equal(cabinSupportedEval.catalogBlocked, false);
-  assert.equal(cabinSupportedEval.commandCode, 16);
+  assert.equal(cabinRight.gestureId, 'GIRAR_DERECHA');
+  assert.equal(cabinRight.catalogBlocked, false);
+  assert.equal(cabinRight.commandCode, COMMAND_CODES.GIRAR_DERECHA);
+
+  // Unidad sin códigos 8/9 en allowedCodes: deshabilita solo eje gamma sin inventar códigos ni bloquear beta
+  const catalogWithoutLateral = resolveActiveCatalog(REAL_13_COMMANDS, [1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14]);
+  assert.equal(catalogWithoutLateral.lateralSupport.supported, false);
+
+  const gammaBlocked = evaluateOrientation(
+    { alpha: 0, beta: 0, gamma: -18, timestampMs: 140 },
+    cal,
+    {
+      emaAlpha: 1,
+      trackDeadzoneDeg: 10,
+      allowedCodes: catalogWithoutLateral.allowedCodes
+    }
+  );
+  assert.equal(gammaBlocked.gestureId, 'DIAG_IZQ');
+  assert.equal(gammaBlocked.catalogBlocked, true);
+  assert.equal(gammaBlocked.commandCode, COMMAND_CODES.PARAR);
+
+  // Con gamma deshabilitado en catálogo, beta sigue operando sin conflicto
+  const betaStillWorks = evaluateOrientation(
+    { alpha: 0, beta: -15, gamma: -15, timestampMs: 150 },
+    cal,
+    {
+      emaAlpha: 1,
+      trackDeadzoneDeg: 10,
+      allowedCodes: catalogWithoutLateral.allowedCodes
+    }
+  );
+  assert.equal(betaStillWorks.catalogBlocked, false);
+  assert.equal(betaStillWorks.commandCode, COMMAND_CODES.AVANZAR);
 });
 
 test('6. Proyección Euler Z-X\'-Y\'\', sacudida arriba/abajo, frenado sin doble disparo, cooldown 800 ms y pulso 500 ms', () => {

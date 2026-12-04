@@ -4,7 +4,6 @@
  */
 
 import {
-  CABIN_BLOCKED_MESSAGE,
   DEFAULT_SENSOR_CONFIG,
   KNOWN_CATALOG,
   TACTILE_MECHANISM_CODES,
@@ -67,7 +66,6 @@ export class UiController {
 
       valScreenAngle: document.getElementById('val-screen-angle'),
       screenWarning: document.getElementById('screen-warning'),
-      cabinBlockText: document.getElementById('cabin-block-text'),
       valShakeStatus: document.getElementById('val-shake-status'),
       valShakeSource: document.getElementById('val-shake-source'),
 
@@ -348,11 +346,24 @@ export class UiController {
     const compassDeg = t.alphaAvailable ? t.alphaRel : 0;
     this.el.compassNeedle.setAttribute('transform', `rotate(${compassDeg.toFixed(1)} 90 90)`);
 
-    if (evalResult.catalogBlocked) {
-      this.el.visCabinState.textContent = `${evalResult.gestureId}: bloqueado en RDS`;
+    if (
+      evalResult.catalogBlocked &&
+      (evalResult.gestureId === 'GIRAR_IZQUIERDA' || evalResult.gestureId === 'GIRAR_DERECHA')
+    ) {
+      this.el.visCabinState.textContent = `${evalResult.gestureId}: no permitido en RDS`;
       this.el.visCabinState.className = 'text-warning';
+    } else if (evalResult.gestureId === 'GIRAR_IZQUIERDA') {
+      this.el.visCabinState.textContent = 'GIRAR_IZQUIERDA · 3';
+      this.el.visCabinState.className = 'text-success fw-semibold';
+    } else if (evalResult.gestureId === 'GIRAR_DERECHA') {
+      this.el.visCabinState.textContent = 'GIRAR_DERECHA · 4';
+      this.el.visCabinState.className = 'text-success fw-semibold';
+    } else if (t.alphaAvailable && Math.abs(t.alphaRel) > 15) {
+      this.el.visCabinState.textContent =
+        t.alphaRel > 0 ? 'GIRAR_IZQUIERDA · 3' : 'GIRAR_DERECHA · 4';
+      this.el.visCabinState.className = 'text-info fw-semibold';
     } else {
-      this.el.visCabinState.textContent = 'Cabina bloqueada en RDS';
+      this.el.visCabinState.textContent = 'NEUTRAL (±15°)';
       this.el.visCabinState.className = 'text-secondary';
     }
 
@@ -371,7 +382,8 @@ export class UiController {
     this.el.telGesture.textContent = evalResult.gestureId ?? 'NEUTRAL';
     if (evalResult.catalogBlocked) {
       this.el.telGesture.className = 'telemetry-value text-warning';
-      this.el.telGestureMeta.textContent = evalResult.blockedReason ?? CABIN_BLOCKED_MESSAGE;
+      this.el.telGestureMeta.textContent =
+        evalResult.blockedReason ?? 'Comando no permitido en el catálogo activo.';
     } else if (evalResult.isStale) {
       this.el.telGesture.className = 'telemetry-value text-danger';
       this.el.telGestureMeta.textContent = `Muestra obsoleta (${Math.round(t.sampleAgeMs)} ms)`;
@@ -422,11 +434,6 @@ export class UiController {
 
   renderCatalogAndControls(catalog, onCommandClick) {
     const allowedCodes = catalog?.allowedCodes;
-    const cabinSupport = catalog?.cabinSupport ?? { supported: false, reason: CABIN_BLOCKED_MESSAGE };
-
-    this.el.cabinBlockText.textContent = cabinSupport.supported
-      ? `Giro de cabina habilitado en catálogo activo (izq=${cabinSupport.leftCode}, der=${cabinSupport.rightCode}).`
-      : `${cabinSupport.reason ?? CABIN_BLOCKED_MESSAGE}. El eje alpha se mide y grafica en tiempo real sin emitir códigos inventados.`;
 
     const count = allowedCodes ? allowedCodes.size : 13;
     this.el.catalogSummaryBadge.textContent = `Permitidos: ${count}`;

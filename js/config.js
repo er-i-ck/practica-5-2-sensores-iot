@@ -39,7 +39,8 @@ export const WS_CONFIG = Object.freeze({
 });
 
 /**
- * Catálogo real actual de 13 comandos en RDS (el código 10 NO existe y NO hay códigos de cabina).
+ * Catálogo real actual de 13 comandos en RDS (el código 10 NO existe).
+ * 3/4 corresponden a giro de cabina; 8/9 corresponden a desplazamiento lateral.
  */
 export const COMMAND_CODES = Object.freeze({
   AVANZAR: 1,
@@ -58,18 +59,17 @@ export const COMMAND_CODES = Object.freeze({
 });
 
 export const CONTINUOUS_COMMAND_CODES = Object.freeze([1, 2, 3, 4, 6, 7, 8, 9]);
-export const TRACK_COMMAND_CODES = Object.freeze([1, 2, 3, 4]);
+export const TRACK_COMMAND_CODES = Object.freeze([1, 2, 8, 9]);
+export const CABIN_COMMAND_CODES = Object.freeze([3, 4]);
 export const CRANE_PULSE_CODES = Object.freeze([6, 7]);
 export const TACTILE_MECHANISM_CODES = Object.freeze([8, 9, 11, 12, 13, 14]);
-
-export const CABIN_BLOCKED_MESSAGE = 'No soportado en catálogo RDS activo (bloqueo documentado)';
 
 export const KNOWN_CATALOG = Object.freeze({
   1: Object.freeze({
     code: 1,
     key: 'AVANZAR',
     label: 'Avanzar',
-    category: 'ORUGAS',
+    category: 'DESPLAZAMIENTO',
     mode: 'CONTINUOUS',
     gestureHint: 'Inclinación frontal (beta ≤ -10°)'
   }),
@@ -77,25 +77,25 @@ export const KNOWN_CATALOG = Object.freeze({
     code: 2,
     key: 'RETROCEDER',
     label: 'Retroceder',
-    category: 'ORUGAS',
+    category: 'DESPLAZAMIENTO',
     mode: 'CONTINUOUS',
     gestureHint: 'Inclinación trasera (beta ≥ +10°)'
   }),
   3: Object.freeze({
     code: 3,
     key: 'GIRAR_IZQUIERDA',
-    label: 'Girar izquierda',
-    category: 'ORUGAS',
+    label: 'Girar cabina izquierda',
+    category: 'CABINA',
     mode: 'CONTINUOUS',
-    gestureHint: 'Alabeo izquierda (gamma ≤ -10°)'
+    gestureHint: 'Rotación horizontal izquierda (alpha ≥ +15°)'
   }),
   4: Object.freeze({
     code: 4,
     key: 'GIRAR_DERECHA',
-    label: 'Girar derecha',
-    category: 'ORUGAS',
+    label: 'Girar cabina derecha',
+    category: 'CABINA',
     mode: 'CONTINUOUS',
-    gestureHint: 'Alabeo derecha (gamma ≥ +10°)'
+    gestureHint: 'Rotación horizontal derecha (alpha ≤ -15°)'
   }),
   5: Object.freeze({
     code: 5,
@@ -124,18 +124,18 @@ export const KNOWN_CATALOG = Object.freeze({
   8: Object.freeze({
     code: 8,
     key: 'DIAG_IZQ',
-    label: 'Diagonal izquierda',
-    category: 'MECANISMO_TACTIL',
-    mode: 'TACTILE',
-    gestureHint: 'Botón táctil en panel'
+    label: 'Lateral izquierda',
+    category: 'DESPLAZAMIENTO',
+    mode: 'CONTINUOUS',
+    gestureHint: 'Alabeo izquierda (gamma ≤ -10°) o botón táctil'
   }),
   9: Object.freeze({
     code: 9,
     key: 'DIAG_DER',
-    label: 'Diagonal derecha',
-    category: 'MECANISMO_TACTIL',
-    mode: 'TACTILE',
-    gestureHint: 'Botón táctil en panel'
+    label: 'Lateral derecha',
+    category: 'DESPLAZAMIENTO',
+    mode: 'CONTINUOUS',
+    gestureHint: 'Alabeo derecha (gamma ≥ +10°) o botón táctil'
   }),
   11: Object.freeze({
     code: 11,

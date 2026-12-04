@@ -2,11 +2,10 @@
  * Motor puro de orientación inercial (sin DOM ni red).
  * Calcula calibración neutral, diferencias relativas, cruce circular 359° <-> 0°,
  * remapeo por orientación de pantalla, EMA, histéresis, arbitraje de eje único
- * y detección de giro de cabina con verificación dinámica contra el catálogo RDS.
+ * y mapeo oficial contra el catálogo RDS (beta->1/2, gamma->8/9, alpha->3/4).
  */
 
 import {
-  CABIN_BLOCKED_MESSAGE,
   COMMAND_CODES,
   DEFAULT_SENSOR_CONFIG
 } from './config.js';
@@ -329,7 +328,7 @@ export function evaluateOrientation(
       gestureId: 'AVANZAR',
       commandCode: COMMAND_CODES.AVANZAR,
       ratio: Math.abs(filteredBeta) / trackEnter,
-      isCabin: false
+      allowed: isCodeAllowed(COMMAND_CODES.AVANZAR, cfg.allowedCodes)
     });
   } else if (filteredBeta >= betaBackwardThreshold) {
     candidates.push({
@@ -337,48 +336,48 @@ export function evaluateOrientation(
       gestureId: 'RETROCEDER',
       commandCode: COMMAND_CODES.RETROCEDER,
       ratio: Math.abs(filteredBeta) / trackEnter,
-      isCabin: false
+      allowed: isCodeAllowed(COMMAND_CODES.RETROCEDER, cfg.allowedCodes)
     });
   }
 
-  const gammaLeftThreshold = prevGesture === 'GIRAR_IZQUIERDA' ? trackExit : trackEnter;
-  const gammaRightThreshold = prevGesture === 'GIRAR_DERECHA' ? trackExit : trackEnter;
+  const gammaLeftThreshold = prevGesture === 'DIAG_IZQ' ? trackExit : trackEnter;
+  const gammaRightThreshold = prevGesture === 'DIAG_DER' ? trackExit : trackEnter;
   if (filteredGamma <= -gammaLeftThreshold) {
     candidates.push({
       axis: 'GAMMA',
-      gestureId: 'GIRAR_IZQUIERDA',
-      commandCode: COMMAND_CODES.GIRAR_IZQUIERDA,
+      gestureId: 'DIAG_IZQ',
+      commandCode: COMMAND_CODES.DIAG_IZQ,
       ratio: Math.abs(filteredGamma) / trackEnter,
-      isCabin: false
+      allowed: isCodeAllowed(COMMAND_CODES.DIAG_IZQ, cfg.allowedCodes)
     });
   } else if (filteredGamma >= gammaRightThreshold) {
     candidates.push({
       axis: 'GAMMA',
-      gestureId: 'GIRAR_DERECHA',
-      commandCode: COMMAND_CODES.GIRAR_DERECHA,
+      gestureId: 'DIAG_DER',
+      commandCode: COMMAND_CODES.DIAG_DER,
       ratio: Math.abs(filteredGamma) / trackEnter,
-      isCabin: false
+      allowed: isCodeAllowed(COMMAND_CODES.DIAG_DER, cfg.allowedCodes)
     });
   }
 
   if (alphaAvailable) {
-    const alphaLeftThreshold = prevGesture === 'CABINA_IZQUIERDA' ? cabinExit : cabinEnter;
-    const alphaRightThreshold = prevGesture === 'CABINA_DERECHA' ? cabinExit : cabinEnter;
+    const alphaLeftThreshold = prevGesture === 'GIRAR_IZQUIERDA' ? cabinExit : cabinEnter;
+    const alphaRightThreshold = prevGesture === 'GIRAR_DERECHA' ? cabinExit : cabinEnter;
     if (filteredAlpha >= alphaLeftThreshold) {
       candidates.push({
         axis: 'ALPHA',
-        gestureId: 'CABINA_IZQUIERDA',
-        commandCode: null,
+        gestureId: 'GIRAR_IZQUIERDA',
+        commandCode: COMMAND_CODES.GIRAR_IZQUIERDA,
         ratio: Math.abs(filteredAlpha) / cabinEnter,
-        isCabin: true
+        allowed: isCodeAllowed(COMMAND_CODES.GIRAR_IZQUIERDA, cfg.allowedCodes)
       });
     } else if (filteredAlpha <= -alphaRightThreshold) {
       candidates.push({
         axis: 'ALPHA',
-        gestureId: 'CABINA_DERECHA',
-        commandCode: null,
+        gestureId: 'GIRAR_DERECHA',
+        commandCode: COMMAND_CODES.GIRAR_DERECHA,
         ratio: Math.abs(filteredAlpha) / cabinEnter,
-        isCabin: true
+        allowed: isCodeAllowed(COMMAND_CODES.GIRAR_DERECHA, cfg.allowedCodes)
       });
     }
   }
@@ -419,9 +418,35 @@ export function evaluateOrientation(
     };
   }
 
-  if (candidates.length > 1) {
+  const allowedCandidates = candidates.filter((c) => c.allowed);
+
+  if (allowedCandidates.length === 0) {
     candidates.sort((a, b) => b.ratio - a.ratio);
-    const dominance = candidates[0].ratio / Math.max(0.001, candidates[1].ratio);
+    const blocked = candidates[0];
+    return {
+      nextState: {
+        initialized: true,
+        filteredBeta,
+        filteredGamma,
+        filteredAlpha,
+        activeGestureId: blocked.gestureId,
+        lastTimestampMs: sampleTs
+      },
+      gestureId: blocked.gestureId,
+      commandCode: COMMAND_CODES.PARAR,
+      catalogBlocked: true,
+      blockedReason: `Comando ${blocked.commandCode} (${blocked.gestureId}) no permitido en el catálogo activo.`,
+      isNeutral: false,
+      isInvalid: false,
+      isStale: false,
+      conflict: false,
+      telemetry
+    };
+  }
+
+  if (allowedCandidates.length > 1) {
+    allowedCandidates.sort((a, b) => b.ratio - a.ratio);
+    const dominance = allowedCandidates[0].ratio / Math.max(0.001, allowedCandidates[1].ratio);
     if (dominance < cfg.axisDominanceRatio) {
       return {
         nextState: {
@@ -445,82 +470,7 @@ export function evaluateOrientation(
     }
   }
 
-  const winner = candidates[0];
-
-  if (winner.isCabin) {
-    const cabinSupport = cfg.cabinSupport ?? { supported: false, leftCode: null, rightCode: null };
-    const candidateCode =
-      winner.gestureId === 'CABINA_IZQUIERDA'
-        ? cabinSupport.leftCode
-        : cabinSupport.rightCode;
-
-    if (
-      candidateCode != null &&
-      isCodeAllowed(candidateCode, cfg.allowedCodes)
-    ) {
-      return {
-        nextState: {
-          initialized: true,
-          filteredBeta,
-          filteredGamma,
-          filteredAlpha,
-          activeGestureId: winner.gestureId,
-          lastTimestampMs: sampleTs
-        },
-        gestureId: winner.gestureId,
-        commandCode: Number(candidateCode),
-        catalogBlocked: false,
-        blockedReason: null,
-        isNeutral: false,
-        isInvalid: false,
-        isStale: false,
-        conflict: false,
-        telemetry
-      };
-    }
-
-    return {
-      nextState: {
-        initialized: true,
-        filteredBeta,
-        filteredGamma,
-        filteredAlpha,
-        activeGestureId: winner.gestureId,
-        lastTimestampMs: sampleTs
-      },
-      gestureId: winner.gestureId,
-      commandCode: COMMAND_CODES.PARAR,
-      catalogBlocked: true,
-      blockedReason: CABIN_BLOCKED_MESSAGE,
-      isNeutral: false,
-      isInvalid: false,
-      isStale: false,
-      conflict: false,
-      telemetry
-    };
-  }
-
-  if (!isCodeAllowed(winner.commandCode, cfg.allowedCodes)) {
-    return {
-      nextState: {
-        initialized: true,
-        filteredBeta,
-        filteredGamma,
-        filteredAlpha,
-        activeGestureId: winner.gestureId,
-        lastTimestampMs: sampleTs
-      },
-      gestureId: winner.gestureId,
-      commandCode: COMMAND_CODES.PARAR,
-      catalogBlocked: true,
-      blockedReason: `Comando ${winner.commandCode} (${winner.gestureId}) no permitido en el catálogo activo.`,
-      isNeutral: false,
-      isInvalid: false,
-      isStale: false,
-      conflict: false,
-      telemetry
-    };
-  }
+  const winner = allowedCandidates[0];
 
   return {
     nextState: {

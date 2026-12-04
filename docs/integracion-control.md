@@ -111,5 +111,5 @@ export class ControlSourceArbitrator {
 1. **Exclusividad estricta:** Cuando `activeSource === 'SENSORES'`, los eventos táctiles/teclado del Joystick y el bucle de cámara de CV permanecen bloqueados.
 2. **PARAR (5) obligatorio al cambiar de fuente:** Todo cambio entre `JOYSTICK`, `CV` y `SENSORES` emite `id_comando: 5` antes de aceptar comandos nuevos.
 3. **Rearme manual y deadman switch:** `CommandController` siempre inicia en `DESARMADO` y exige posición neutral + habilitación mantenida para armar.
-4. **Catálogo RDS por unidad:** Pasar `allowedCodes` y `cabinSupport` resueltos desde `GET /comandos/vehiculo/{id}` para respetar el bloqueo documentado de giro de cabina sin emitir códigos inexistentes.
+4. **Catálogo RDS por unidad:** Pasar `allowedCodes` resuelto desde `GET /comandos/vehiculo/{id}` a `evaluateOrientation` y `evaluateShake` para habilitar dinámicamente avance/retroceso (`1/2`), lateral (`8/9`), giro de cabina (`3/4`) y brazo (`6/7`) según los permisos reales de la unidad seleccionada, sin emitir códigos inexistentes.
 5. **Watchdog en hardware:** La lógica web no sustituye un timeout de seguridad en el firmware del vehículo ante pérdida abrupta de Wi-Fi.

@@ -137,14 +137,6 @@
                 </div>
               </div>
             </div>
-
-            <!-- Aviso claro del bloqueo documentado de giro de cabina -->
-            <div id="cabin-block-alert" class="alert alert-warning py-2 px-3 mb-0 small" role="note">
-              <strong>Bloqueo documentado de giro de cabina:</strong>
-              <span id="cabin-block-text">
-                No soportado en catálogo RDS activo (bloqueo documentado). El eje alpha se mide y grafica en tiempo real sin emitir códigos inventados.
-              </span>
-            </div>
           </div>
         </section>
 
@@ -162,7 +154,7 @@
               <div class="col-12 col-md-4">
                 <div class="sensor-visual-box h-100 d-flex flex-column justify-content-between">
                   <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="small fw-semibold text-info">Inclinación 3D (Pitch / Roll)</span>
+                    <span class="small fw-semibold text-info">Inclinación 3D (Avance β / Lateral γ)</span>
                     <span class="badge text-bg-dark border border-secondary">±10°</span>
                   </div>
                   <div class="phone-stage">
@@ -209,7 +201,10 @@
                   </svg>
                   <div class="small text-center text-secondary">
                     α rel: <span id="vis-alpha" class="text-light">0.0°</span> ·
-                    <span id="vis-cabin-state" class="text-warning">Cabina bloqueada en RDS</span>
+                    <span id="vis-cabin-state" class="text-secondary">NEUTRAL (±15°)</span>
+                  </div>
+                  <div class="small text-secondary text-center" style="font-size: 0.72rem;">
+                    El ángulo α del teléfono es relativo y no equivale a la posición física exacta de la cabina.
                   </div>
                 </div>
               </div>
@@ -393,7 +388,7 @@
                   </div>
                   <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" id="toggle-invert-gamma">
-                    <label class="form-check-label" for="toggle-invert-gamma">Invertir eje Gamma (Izq/Der)</label>
+                    <label class="form-check-label" for="toggle-invert-gamma">Invertir eje Gamma (Lateral Izq/Der)</label>
                   </div>
                   <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" id="toggle-invert-alpha">

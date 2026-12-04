@@ -3,7 +3,7 @@
  * Guarda el token únicamente en memoria y sessionStorage (nunca en código fuente).
  */
 
-import { API_CONFIG, CABIN_BLOCKED_MESSAGE, STORAGE_KEYS } from './config.js';
+import { API_CONFIG, COMMAND_CODES, STORAGE_KEYS } from './config.js';
 
 function classifyHttpError(status) {
   switch (status) {
@@ -274,7 +274,7 @@ export class ApiClient {
 
 /**
  * Cruza el catálogo real devuelto por GET /comandos/vehiculo/{id} (activo === 1)
- * con `comandos_permitidos` de GET /mis-vehiculos, y verifica si existen códigos de cabina.
+ * con `comandos_permitidos` de GET /mis-vehiculos, resolviendo soporte de cabina (3/4) y lateral (8/9).
  */
 export function resolveActiveCatalog(commandsFromRds, permittedCodes = null) {
   const list = Array.isArray(commandsFromRds)
@@ -291,9 +291,6 @@ export function resolveActiveCatalog(commandsFromRds, permittedCodes = null) {
   const itemsByCode = new Map();
   const items = [];
 
-  let cabinLeftCode = null;
-  let cabinRightCode = null;
-
   for (const item of list) {
     const code = Number(item?.codigo ?? item?.id_comando);
     if (!Number.isFinite(code)) {
@@ -305,7 +302,6 @@ export function resolveActiveCatalog(commandsFromRds, permittedCodes = null) {
     const isPermitted = permittedSet ? permittedSet.has(code) : true;
     const enabled = isActiveInRds && isPermitted;
     const nombre = String(item?.nombre ?? '');
-    const normalizedName = nombre.trim().toUpperCase();
 
     const record = {
       idComando: Number(item?.id_comando ?? code),
@@ -322,25 +318,35 @@ export function resolveActiveCatalog(commandsFromRds, permittedCodes = null) {
 
     if (enabled) {
       allowedCodes.add(code);
-      if (/CABINA.*IZQ/.test(normalizedName)) {
-        cabinLeftCode = code;
-      } else if (/CABINA.*DER/.test(normalizedName)) {
-        cabinRightCode = code;
-      }
     }
   }
 
-  const cabinSupported = cabinLeftCode !== null && cabinRightCode !== null;
+  const leftCode = allowedCodes.has(COMMAND_CODES.GIRAR_IZQUIERDA)
+    ? COMMAND_CODES.GIRAR_IZQUIERDA
+    : null;
+  const rightCode = allowedCodes.has(COMMAND_CODES.GIRAR_DERECHA)
+    ? COMMAND_CODES.GIRAR_DERECHA
+    : null;
+  const latLeftCode = allowedCodes.has(COMMAND_CODES.DIAG_IZQ)
+    ? COMMAND_CODES.DIAG_IZQ
+    : null;
+  const latRightCode = allowedCodes.has(COMMAND_CODES.DIAG_DER)
+    ? COMMAND_CODES.DIAG_DER
+    : null;
 
   return {
     allowedCodes,
     itemsByCode,
     items,
     cabinSupport: {
-      supported: cabinSupported,
-      leftCode: cabinLeftCode,
-      rightCode: cabinRightCode,
-      reason: cabinSupported ? null : CABIN_BLOCKED_MESSAGE
+      supported: leftCode !== null || rightCode !== null,
+      leftCode,
+      rightCode
+    },
+    lateralSupport: {
+      supported: latLeftCode !== null || latRightCode !== null,
+      leftCode: latLeftCode,
+      rightCode: latRightCode
     }
   };
 }

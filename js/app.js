@@ -264,8 +264,7 @@ function processEvaluationCycle(nowMs = performance.now()) {
     {
       ...appState.sensorConfig,
       nowMs,
-      allowedCodes: appState.catalog.allowedCodes,
-      cabinSupport: appState.catalog.cabinSupport
+      allowedCodes: appState.catalog.allowedCodes
     },
     appState.orientationState
   );
@@ -370,7 +369,7 @@ async function loadVehicleCatalogAndState(vehicleId) {
     ui.renderCatalogAndControls(appState.catalog, handleTactileCommand);
     ui.appendLog(
       'success',
-      `Catálogo RDS cargado para unidad ${appState.selectedVehicleId}: ${appState.catalog.allowedCodes.size} comandos permitidos. Cabina: ${appState.catalog.cabinSupport.supported ? 'soportada' : 'bloqueada en RDS'}.`
+      `Catálogo RDS cargado para unidad ${appState.selectedVehicleId}: ${appState.catalog.allowedCodes.size} comandos permitidos (cabina 3/4: ${appState.catalog.cabinSupport.supported ? 'activa' : 'no permitida'}, lateral 8/9: ${appState.catalog.lateralSupport.supported ? 'activo' : 'no permitido'}).`
     );
   } else {
     appState.catalogLoadedFromBackend = false;

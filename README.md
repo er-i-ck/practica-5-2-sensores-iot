@@ -56,11 +56,6 @@ practica-5-2-sensores-iot/
 7. `POST /movimientos/` (Bearer, **nunca GET**) → `{"id_vehiculo", "id_comando", "origen": "Sensores-Lab-5.2"}`.
 8. `GET /estado/{id_vehiculo}` (Bearer) → estado actual de la unidad (`[0]`).
 
-### Bloqueo documentado del catálogo: Giro de cabina (`alpha`)
-En el backend/RDS actual **no existe ningún comando para giro de cabina izquierda/derecha** (el código `10` no existe y enviar códigos inexistentes produce `HTTP 400`).
-- `orientation-engine.js` implementa por completo la calibración, normalización circular `−180°…180°`, zona muerta `15°`, brújula SVG relativa y detección de `CABINA_IZQUIERDA` / `CABINA_DERECHA`.
-- Al cruzar dinámicamente con `GET /comandos/vehiculo/{id}`, como actualmente no existen códigos de cabina en RDS, la aplicación muestra `"No soportado en catálogo RDS activo (bloqueo documentado)"`, **no inventa códigos**, **no envía `POST /movimientos/`** y mantiene `PARAR (5)` si venía de otro movimiento.
-
 ---
 
 ## 3. Tabla de Gestos, Códigos RDS y Umbrales
@@ -69,13 +64,16 @@ En el backend/RDS actual **no existe ningún comando para giro de cabina izquier
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | Inclinación hacia adelante | `beta` relativo | `≤ -10°` (histéresis `3°`, estabilidad `250 ms`) | `1` | `AVANZAR` | Continuo |
 | Inclinación hacia atrás | `beta` relativo | `≥ +10°` (histéresis `3°`, estabilidad `250 ms`) | `2` | `RETROCEDER` | Continuo |
-| Inclinación a la izquierda | `gamma` relativo | `≤ -10°` (histéresis `3°`, estabilidad `250 ms`) | `3` | `GIRAR_IZQUIERDA` | Continuo |
-| Inclinación a la derecha | `gamma` relativo | `≥ +10°` (histéresis `3°`, estabilidad `250 ms`) | `4` | `GIRAR_DERECHA` | Continuo |
+| Inclinación lateral izquierda | `gamma` relativo | `≤ -10°` (histéresis `3°`, estabilidad `250 ms`) | `8` | `DIAG_IZQ` | Continuo / Táctil |
+| Inclinación lateral derecha | `gamma` relativo | `≥ +10°` (histéresis `3°`, estabilidad `250 ms`) | `9` | `DIAG_DER` | Continuo / Táctil |
+| Rotación horizontal izquierda (cabina) | `alpha` circular `[-180°, 180°]` | `≥ +15°` (histéresis `3°`, estabilidad `250 ms`) | `3` | `GIRAR_IZQUIERDA` | Continuo |
+| Rotación horizontal derecha (cabina) | `alpha` circular `[-180°, 180°]` | `≤ -15°` (histéresis `3°`, estabilidad `250 ms`) | `4` | `GIRAR_DERECHA` | Continuo |
 | Posición neutral / conflicto / soltar / STOP | Zona neutral / `Space` / `Esc` | `0 ms` inmediato | `5` | `PARAR` | Paro prioritario |
 | Sacudida vertical hacia arriba | `azWorld` (Euler Z-X'-Y'') | `≥ +5.0 m/s²` + frenado opuesto `100–300 ms` | `6` | `GRUA_SUBIR` | Pulso `500 ms` + `PARAR` |
 | Sacudida vertical hacia abajo | `azWorld` (Euler Z-X'-Y'') | `≤ -5.0 m/s²` + frenado opuesto `100–300 ms` | `7` | `GRUA_BAJAR` | Pulso `500 ms` + `PARAR` |
-| Rotación horizontal (`alpha`) | `alpha` circular `[-180°, 180°]` | `±15°` | — | `CABINA_IZQ/DER` | **Bloqueado en RDS** |
-| Botones táctiles | Catálogo RDS | Toque manual | `8, 9, 11, 12, 13, 14` | `DIAG_IZQ`, `DIAG_DER`, `SONIDO`, `ENCENDER`, `APAGAR`, `LUZ` | Táctil / pulso |
+| Botones táctiles | Catálogo RDS | Toque manual | `6, 7, 8, 9, 11, 12, 13, 14` | `GRUA_SUBIR`, `GRUA_BAJAR`, `DIAG_IZQ`, `DIAG_DER`, `SONIDO`, `ENCENDER`, `APAGAR`, `LUZ` | Táctil / pulso |
+
+> **Nota sobre `alpha` (giro de cabina):** El valor `alpha` medido por el teléfono es relativo a la calibración neutral y sirve como entrada de comando direccional (`3` / `4`); **no equivale** a la posición angular física exacta de la cabina de la excavadora. Si una unidad no incluye `8`/`9` en `comandos_permitidos`, ese eje lateral se deshabilita selectivamente sin inventar códigos.
 
 ---
 
@@ -98,7 +96,7 @@ Ejecutar con Node.js (sin dependencias externas):
 node tests/sensor-engines.test.mjs
 ```
 
-Cubre: neutral y sin calibrar, zonas muertas `10°`/`15°`, histéresis `3°`, cruce circular `359° ↔ 0°`, remapeo de pantalla `0°/90°/180°/270°`, conflicto entre ejes, valores `null` y muestras atrasadas (`> 1000 ms`), proyección Euler Z-X'-Y'', sacudidas arriba/abajo con fase de frenado sin doble disparo + bloqueo `800 ms` + pulso `500 ms`, estimador de gravedad pasa-bajos, bloqueo de cabina contra catálogo real de 13 comandos y seguridad de `CommandController` (`epoch`, habilitación mantenida, STOP `0 ms`, desconexión WSS/`offline`).
+Cubre: neutral y sin calibrar, zonas muertas `10°`/`15°`, histéresis `3°`, cruce circular `359° ↔ 0°`, remapeo de pantalla `0°/90°/180°/270°`, conflicto entre ejes, valores `null` y muestras atrasadas (`> 1000 ms`), proyección Euler Z-X'-Y'', sacudidas arriba/abajo con fase de frenado sin doble disparo + bloqueo `800 ms` + pulso `500 ms`, estimador de gravedad pasa-bajos, giro de cabina (`3`/`4`) en `alpha`, desplazamiento lateral (`8`/`9`) en `gamma` con deshabilitación selectiva y seguridad de `CommandController` (`epoch`, habilitación mantenida, STOP `0 ms`, desconexión WSS/`offline`).
 
 ---
 
