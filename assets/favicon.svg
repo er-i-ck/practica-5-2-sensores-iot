@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sensores IoT Lab 5.2">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0b1220" stroke="#22d3ee" stroke-width="2.5"/>
+  <path d="M12 20V12h8M52 20V12h-8M12 44v8h8M52 44v8h-8" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="32" cy="32" rx="20" ry="11" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-dasharray="4 3" transform="rotate(-22 32 32)"/>
+  <ellipse cx="32" cy="32" rx="20" ry="11" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="4 3" transform="rotate(22 32 32)"/>
+  <rect x="24" y="16" width="16" height="32" rx="3.5" fill="#101828" stroke="#34d399" stroke-width="2.2"/>
+  <line x1="29" y1="20" x2="35" y2="20" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M32 23v18M26 32h12" stroke="#22d3ee" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="3.4" fill="#f59e0b"/>
+  <circle cx="32" cy="44" r="1.6" fill="#34d399"/>
+</svg>

@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Práctica 5.2 · Electrónica Sensorial para IoT</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+    crossorigin="anonymous"
+  >
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body class="bg-lab text-light">
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
+  <header class="border-bottom border-secondary-subtle bg-panel-dark py-3">
+    <div class="container-fluid px-3 px-lg-4">
+      <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <img src="./assets/favicon.svg" alt="Icono Sensores IoT 5.2" width="40" height="40" class="rounded-3 flex-shrink-0">
+          <div>
+            <h1 class="h4 mb-0 fw-bold">Laboratorio de Sensores IoT · Práctica 5.2</h1>
+            <p class="small text-secondary mb-0">
+              Inclinación y Sacudida (DeviceOrientation / DeviceMotion) · Sin hardware físico acoplado
+            </p>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2" role="status" aria-live="polite" aria-label="Indicadores de estado del sistema">
+          <div class="status-chip">
+            <span class="status-label">Estado del sistema</span>
+            <span id="badge-system" class="badge text-bg-secondary">DESARMADO</span>
+          </div>
+          <div class="status-chip">
+            <span class="status-label">Sensores</span>
+            <span id="badge-sensors" class="badge text-bg-secondary">INACTIVOS</span>
+          </div>
+          <div class="status-chip">
+            <span class="status-label">WSS</span>
+            <span id="badge-wss" class="badge text-bg-secondary">DESCONECTADO</span>
+          </div>
+          <div class="status-chip">
+            <span class="status-label">API AWS</span>
+            <span id="badge-api" class="badge text-bg-secondary">Sin verificar</span>
+          </div>
+          <div class="status-chip">
+            <span class="status-label">Amazon RDS</span>
+            <span id="badge-rds" class="badge text-bg-secondary">Sin verificar</span>
+          </div>
+          <button id="btn-check-health" type="button" class="btn btn-sm btn-outline-info">
+            Verificar /salud
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container-fluid px-3 px-lg-4 py-3">
+    <!-- Barra de emergencia, requisitos de armado y botón gigante DETENER -->
+    <section class="row g-3 mb-3 align-items-stretch" aria-label="Control prioritario de seguridad">
+      <div class="col-12 col-lg-8">
+        <div class="card bg-panel border-secondary-subtle h-100">
+          <div class="card-body d-flex flex-column justify-content-between gap-2 py-2 px-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <span class="small fw-semibold text-info">
+                Flujo seguro: Activar sensores → Calibrar neutral → Validar en Modo Local → Iniciar sesión → Mantener habilitación
+              </span>
+              <span class="badge text-bg-dark border border-secondary">
+                Atajos STOP: <kbd>Space</kbd> o <kbd>Esc</kbd>
+              </span>
+            </div>
+            <div id="arm-requirements" class="small text-warning-emphasis" aria-live="polite">
+              Modo Local activo: inicia sesión y conecta WSS antes de habilitar Envío Remoto.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4 d-grid">
+        <button
+          id="btn-stop-emergency"
+          type="button"
+          class="btn btn-danger btn-stop-giant fw-bold text-uppercase shadow"
+          aria-label="Detener inmediatamente enviando comando PARAR código 5"
+        >
+          DETENER (PARAR · 5) [Space / Esc]
+        </button>
+      </div>
+    </section>
+
+    <div class="row g-3">
+      <!-- Columna principal: Visualizadores, Controles, Catálogo Táctil y Telemetría 4 etapas -->
+      <div class="col-12 col-xl-8 d-flex flex-column gap-3">
+        <!-- Controles principales + Habilitación mantenida -->
+        <section class="card bg-panel border-secondary-subtle" aria-label="Controles principales y habilitación mantenida">
+          <div class="card-header bg-transparent border-secondary-subtle d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="fw-semibold">Control Sensorial Inercial</span>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span id="badge-mode" class="badge text-bg-info">MODO LOCAL (SIN ENVÍO)</span>
+              <span id="badge-calibration" class="badge text-bg-secondary">SIN CALIBRAR</span>
+            </div>
+          </div>
+          <div class="card-body d-flex flex-column gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button id="btn-toggle-sensors" type="button" class="btn btn-primary fw-semibold">
+                Activar sensores
+              </button>
+              <button id="btn-calibrate" type="button" class="btn btn-outline-info" disabled>
+                Calibrar neutral
+              </button>
+              <div class="form-check form-switch ms-lg-auto">
+                <input class="form-check-input" type="checkbox" role="switch" id="toggle-remote-mode">
+                <label class="form-check-label fw-semibold" for="toggle-remote-mode">
+                  Envío Remoto (<span id="label-remote-status">desactivado · Modo Local</span>)
+                </label>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-stretch">
+              <div class="col-12 col-md-8 d-grid">
+                <button
+                  id="btn-hold-enable"
+                  type="button"
+                  class="btn btn-outline-info btn-hold-deadman"
+                  aria-pressed="false"
+                >
+                  MANTENER PRESIONADO PARA MOVER (Habilitación mantenida · Tecla H)
+                </button>
+              </div>
+              <div class="col-12 col-md-4">
+                <div class="metric-tile h-100 d-flex flex-column justify-content-center">
+                  <span class="metric-label">Orientación de pantalla</span>
+                  <span id="val-screen-angle" class="metric-value text-info">0° (Retrato)</span>
+                  <span id="screen-warning" class="small text-warning d-none"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Aviso claro del bloqueo documentado de giro de cabina -->
+            <div id="cabin-block-alert" class="alert alert-warning py-2 px-3 mb-0 small" role="note">
+              <strong>Bloqueo documentado de giro de cabina:</strong>
+              <span id="cabin-block-text">
+                No soportado en catálogo RDS activo (bloqueo documentado). El eje alpha se mide y grafica en tiempo real sin emitir códigos inventados.
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Visualización 2.5D/3D, Brújula relativa y Sacudida vertical -->
+        <section class="card bg-panel border-secondary-subtle" aria-label="Visualización de sensores en tiempo real">
+          <div class="card-header bg-transparent border-secondary-subtle d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="fw-semibold">Instrumentación Visual Inercial</span>
+            <span id="val-shake-status" class="badge text-bg-dark border border-secondary">
+              Sacudida: IDLE
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <!-- 1. Silueta 2.5D/3D inclinándose -->
+              <div class="col-12 col-md-4">
+                <div class="sensor-visual-box h-100 d-flex flex-column justify-content-between">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-semibold text-info">Inclinación 3D (Pitch / Roll)</span>
+                    <span class="badge text-bg-dark border border-secondary">±10°</span>
+                  </div>
+                  <div class="phone-stage">
+                    <div class="phone-neutral-ring" title="Zona neutral ±10°"></div>
+                    <div id="phone-model-3d" class="phone-model-3d">
+                      <div class="phone-notch"></div>
+                      <svg class="phone-axes-svg" viewBox="0 0 80 80" aria-hidden="true">
+                        <line x1="40" y1="40" x2="68" y2="40" stroke="#f87171" stroke-width="2.5" stroke-linecap="round"/>
+                        <text x="70" y="43" fill="#f87171" font-size="9" font-weight="bold">X</text>
+                        <line x1="40" y1="40" x2="40" y2="12" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/>
+                        <text x="37" y="10" fill="#34d399" font-size="9" font-weight="bold">Y</text>
+                        <circle cx="40" cy="40" r="5" fill="#22d3ee"/>
+                        <text x="46" y="34" fill="#22d3ee" font-size="9" font-weight="bold">Z</text>
+                      </svg>
+                      <span id="phone-tilt-badge" class="phone-axis-pill">NEUTRAL</span>
+                    </div>
+                  </div>
+                  <div class="small text-secondary text-center">
+                    β: <span id="vis-beta" class="text-light">0.0°</span> · γ: <span id="vis-gamma" class="text-light">0.0°</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Brújula relativa de alpha (-180..180) con zona muerta 15° -->
+              <div class="col-12 col-md-4">
+                <div class="sensor-visual-box h-100 d-flex flex-column justify-content-between">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-semibold text-info">Brújula Relativa (α)</span>
+                    <span class="badge text-bg-dark border border-secondary">±15° muerta</span>
+                  </div>
+                  <svg class="compass-svg" viewBox="0 0 180 180" role="img" aria-label="Brújula relativa de giro horizontal alpha">
+                    <circle cx="90" cy="90" r="76" fill="#050912" stroke="#243247" stroke-width="2"/>
+                    <!-- Sector de zona muerta ±15° alrededor de 0° (arriba) -->
+                    <path d="M90,90 L70.3,16.6 A76,76 0 0,1 109.7,16.6 Z" fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 2"/>
+                    <text x="90" y="25" text-anchor="middle" fill="#94a3b8" font-size="10">0°</text>
+                    <text x="157" y="94" text-anchor="end" fill="#94a3b8" font-size="10">+90°</text>
+                    <text x="23" y="94" text-anchor="start" fill="#94a3b8" font-size="10">-90°</text>
+                    <text x="90" y="164" text-anchor="middle" fill="#94a3b8" font-size="10">±180°</text>
+                    <g id="compass-needle" transform="rotate(0 90 90)">
+                      <polygon points="90,26 84,90 96,90" fill="#f59e0b"/>
+                      <polygon points="90,148 85,90 95,90" fill="#475569"/>
+                      <circle cx="90" cy="90" r="6" fill="#22d3ee"/>
+                    </g>
+                  </svg>
+                  <div class="small text-center text-secondary">
+                    α rel: <span id="vis-alpha" class="text-light">0.0°</span> ·
+                    <span id="vis-cabin-state" class="text-warning">Cabina bloqueada en RDS</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Aceleración vertical mundial y estado de sacudida -->
+              <div class="col-12 col-md-4">
+                <div class="sensor-visual-box h-100 d-flex flex-column justify-content-between gap-2">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="small fw-semibold text-info">Aceleración Vertical (azWorld)</span>
+                    <span class="badge text-bg-dark border border-secondary">±5 m/s²</span>
+                  </div>
+                  <div class="d-flex flex-column gap-2 my-auto">
+                    <div class="az-meter-track" aria-label="Indicador de aceleración vertical mundial">
+                      <div class="az-meter-center"></div>
+                      <div id="az-meter-fill" class="az-meter-fill bg-info" style="left: 50%; width: 0%;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between small text-secondary">
+                      <span>Abajo (-) · Bajar 7</span>
+                      <span id="vis-az-world" class="fw-bold text-light">0.00 m/s²</span>
+                      <span>Arriba (+) · Subir 6</span>
+                    </div>
+                  </div>
+                  <div class="small text-secondary">
+                    Canal sacudida: <span id="val-shake-source" class="text-light">Inactivo</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lecturas numéricas en vivo -->
+            <div class="row g-2 mt-2">
+              <div class="col-6 col-md-3">
+                <div class="metric-tile">
+                  <span class="metric-label">α / β / γ (°)</span>
+                  <span id="val-euler-triplet" class="metric-value d-block">0.0 / 0.0 / 0.0</span>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="metric-tile">
+                  <span class="metric-label">Relativos (°)</span>
+                  <span id="val-rel-triplet" class="metric-value d-block">0.0 / 0.0 / 0.0</span>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="metric-tile">
+                  <span class="metric-label">Acel. X / Y / Z (m/s²)</span>
+                  <span id="val-accel-triplet" class="metric-value d-block">0.0 / 0.0 / 0.0</span>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="metric-tile">
+                  <span class="metric-label">Calibración neutral</span>
+                  <span id="val-cal-detail" class="metric-value d-block text-secondary">Pendiente</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Telemetría diferenciada en 4 etapas -->
+        <section class="card bg-panel border-secondary-subtle" aria-label="Telemetría de cuatro etapas">
+          <div class="card-header bg-transparent border-secondary-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">Telemetría de Despacho en 4 Etapas</span>
+            <span class="small text-secondary">Origen: <code>Sensores-Lab-5.2</code></span>
+          </div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-12 col-sm-6 col-lg-3">
+                <div class="telemetry-card h-100">
+                  <span class="telemetry-step">1. Gesto detectado</span>
+                  <span id="tel-gesture" class="telemetry-value text-info">NEUTRAL</span>
+                  <span id="tel-gesture-meta" class="small text-secondary">Sin movimiento</span>
+                </div>
+              </div>
+              <div class="col-12 col-sm-6 col-lg-3">
+                <div class="telemetry-card h-100">
+                  <span class="telemetry-step">2. Comando solicitado</span>
+                  <span id="tel-requested" class="telemetry-value">Ninguno</span>
+                  <span id="tel-requested-meta" class="small text-secondary">Esperando transición</span>
+                </div>
+              </div>
+              <div class="col-12 col-sm-6 col-lg-3">
+                <div class="telemetry-card h-100">
+                  <span class="telemetry-step">3. Aceptación HTTP</span>
+                  <span id="tel-http" class="telemetry-value">Sin envíos</span>
+                  <span id="tel-http-meta" class="small text-secondary">POST /movimientos/</span>
+                </div>
+              </div>
+              <div class="col-12 col-sm-6 col-lg-3">
+                <div class="telemetry-card h-100">
+                  <span class="telemetry-step">4. Último evento WSS</span>
+                  <span id="tel-wss" class="telemetry-value">Sin eventos</span>
+                  <span id="tel-wss-meta" class="small text-warning-emphasis">
+                    Difusión backend (NO confirmación física del hardware)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Controles táctiles dinámicos para mecanismos del catálogo -->
+        <section class="card bg-panel border-secondary-subtle" aria-label="Controles táctiles del catálogo RDS">
+          <div class="card-header bg-transparent border-secondary-subtle d-flex justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">Controles Táctiles de Mecanismos (Catálogo RDS)</span>
+            <span id="catalog-summary-badge" class="badge text-bg-dark border border-secondary">Catálogo base (13)</span>
+          </div>
+          <div class="card-body">
+            <div id="tactile-controls-grid" class="row g-2">
+              <!-- Poblado dinámicamente desde js/ui.js respetando allowedCodes -->
+            </div>
+          </div>
+        </section>
+
+        <!-- Ajustes de sensibilidad y Simulador de escritorio (colapsables) -->
+        <div class="accordion" id="lab-accordions">
+          <div class="accordion-item bg-panel border-secondary-subtle">
+            <h2 class="accordion-header">
+              <button
+                class="accordion-button collapsed bg-panel text-light fw-semibold"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapse-sensitivity"
+                aria-expanded="false"
+                aria-controls="collapse-sensitivity"
+              >
+                Ajustes de sensibilidad e inversión de ejes (Galaxy A50 / escritorio)
+              </button>
+            </h2>
+            <div id="collapse-sensitivity" class="accordion-collapse collapse" data-bs-parent="#lab-accordions">
+              <div class="accordion-body d-flex flex-column gap-3 small">
+                <div class="row g-3">
+                  <div class="col-12 col-md-4">
+                    <div class="d-flex justify-content-between">
+                      <label for="range-track-deadzone">Zona muerta orugas</label>
+                      <output id="out-track-deadzone">10°</output>
+                    </div>
+                    <input id="range-track-deadzone" type="range" class="form-range" min="5" max="25" step="1" value="10">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <div class="d-flex justify-content-between">
+                      <label for="range-cabin-deadzone">Zona muerta cabina</label>
+                      <output id="out-cabin-deadzone">15°</output>
+                    </div>
+                    <input id="range-cabin-deadzone" type="range" class="form-range" min="8" max="35" step="1" value="15">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <div class="d-flex justify-content-between">
+                      <label for="range-stability">Estabilidad continua</label>
+                      <output id="out-stability">250 ms</output>
+                    </div>
+                    <input id="range-stability" type="range" class="form-range" min="100" max="600" step="25" value="250">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <div class="d-flex justify-content-between">
+                      <label for="range-shake-threshold">Umbral sacudida</label>
+                      <output id="out-shake-threshold">5.0 m/s²</output>
+                    </div>
+                    <input id="range-shake-threshold" type="range" class="form-range" min="3.0" max="12.0" step="0.5" value="5.0">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <div class="d-flex justify-content-between">
+                      <label for="range-shake-cooldown">Bloqueo anti-rebote</label>
+                      <output id="out-shake-cooldown">800 ms</output>
+                    </div>
+                    <input id="range-shake-cooldown" type="range" class="form-range" min="400" max="1500" step="50" value="800">
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <div class="d-flex justify-content-between">
+                      <label for="range-crane-pulse">Pulso de grúa</label>
+                      <output id="out-crane-pulse">500 ms</output>
+                    </div>
+                    <input id="range-crane-pulse" type="range" class="form-range" min="250" max="1000" step="50" value="500">
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-3 align-items-center">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="toggle-invert-beta">
+                    <label class="form-check-label" for="toggle-invert-beta">Invertir eje Beta (Adelante/Atrás)</label>
+                  </div>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="toggle-invert-gamma">
+                    <label class="form-check-label" for="toggle-invert-gamma">Invertir eje Gamma (Izq/Der)</label>
+                  </div>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="toggle-invert-alpha">
+                    <label class="form-check-label" for="toggle-invert-alpha">Invertir eje Alpha (Cabina)</label>
+                  </div>
+                  <button id="btn-reset-settings" type="button" class="btn btn-sm btn-outline-secondary ms-md-auto">
+                    Restaurar valores por defecto
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-item bg-panel border-secondary-subtle">
+            <h2 class="accordion-header">
+              <button
+                class="accordion-button collapsed bg-panel text-light fw-semibold"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapse-simulator"
+                aria-expanded="false"
+                aria-controls="collapse-simulator"
+              >
+                SIMULADOR DE ESCRITORIO · SOLO LOCAL (pruebas sin teléfono)
+              </button>
+            </h2>
+            <div id="collapse-simulator" class="accordion-collapse collapse" data-bs-parent="#lab-accordions">
+              <div class="accordion-body d-flex flex-column gap-3 small">
+                <div class="alert alert-info py-2 px-3 mb-0">
+                  <strong>SIMULADOR DE ESCRITORIO · SOLO LOCAL:</strong> Mientras esté activo, el envío remoto a <code>POST /movimientos/</code> queda estrictamente bloqueado.
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button id="btn-sim-toggle" type="button" class="btn btn-sm btn-outline-warning fw-semibold">
+                    Iniciar simulador local
+                  </button>
+                  <button id="btn-sim-neutral" type="button" class="btn btn-sm btn-outline-secondary" disabled>
+                    Centrar ejes (0°)
+                  </button>
+                  <button id="btn-sim-shake-up" type="button" class="btn btn-sm btn-outline-success" disabled>
+                    Simular sacudida ARRIBA (Grúa subir 6)
+                  </button>
+                  <button id="btn-sim-shake-down" type="button" class="btn btn-sm btn-outline-info" disabled>
+                    Simular sacudida ABAJO (Grúa bajar 7)
+                  </button>
+                </div>
+                <div class="row g-3">
+                  <div class="col-12 col-md-3">
+                    <div class="d-flex justify-content-between">
+                      <label for="sim-beta">Sim. Beta (Pitch)</label>
+                      <output id="out-sim-beta">0°</output>
+                    </div>
+                    <input id="sim-beta" type="range" class="form-range" min="-45" max="45" step="1" value="0" disabled>
+                  </div>
+                  <div class="col-12 col-md-3">
+                    <div class="d-flex justify-content-between">
+                      <label for="sim-gamma">Sim. Gamma (Roll)</label>
+                      <output id="out-sim-gamma">0°</output>
+                    </div>
+                    <input id="sim-gamma" type="range" class="form-range" min="-45" max="45" step="1" value="0" disabled>
+                  </div>
+                  <div class="col-12 col-md-3">
+                    <div class="d-flex justify-content-between">
+                      <label for="sim-alpha">Sim. Alpha (Yaw)</label>
+                      <output id="out-sim-alpha">0°</output>
+                    </div>
+                    <input id="sim-alpha" type="range" class="form-range" min="0" max="359" step="1" value="0" disabled>
+                  </div>
+                  <div class="col-12 col-md-3">
+                    <label for="sim-screen-angle" class="form-label mb-1">Pantalla simulada</label>
+                    <select id="sim-screen-angle" class="form-select form-select-sm" disabled>
+                      <option value="0">0° (Retrato)</option>
+                      <option value="90">90° (Horizontal)</option>
+                      <option value="180">180° (Invertido)</option>
+                      <option value="270">270° (Horizontal inv.)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna derecha: Sesión, Vehículo/Estado, Consola Diagnóstica -->
+      <div class="col-12 col-xl-4 d-flex flex-column gap-3">
+        <!-- Autenticación y unidad -->
+        <section class="card bg-panel border-secondary-subtle" aria-label="Autenticación y selección de vehículo">
+          <div class="card-header bg-transparent border-secondary-subtle d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Sesión y Unidad IoT</span>
+            <span id="badge-auth" class="badge text-bg-secondary">SIN SESIÓN</span>
+          </div>
+          <div class="card-body d-flex flex-column gap-2">
+            <form id="login-form" class="d-flex flex-column gap-2">
+              <div>
+                <label for="input-email" class="form-label small mb-1">Correo</label>
+                <input id="input-email" type="email" class="form-control form-control-sm" autocomplete="username" placeholder="usuario@dominio.com" required>
+              </div>
+              <div>
+                <label for="input-password" class="form-label small mb-1">Contraseña</label>
+                <input id="input-password" type="password" class="form-control form-control-sm" autocomplete="current-password" placeholder="••••••••" required>
+              </div>
+              <div class="d-flex gap-2 mt-1">
+                <button id="btn-login" type="submit" class="btn btn-sm btn-info fw-semibold flex-grow-1">
+                  Iniciar sesión
+                </button>
+                <button id="btn-logout" type="button" class="btn btn-sm btn-outline-secondary" disabled>
+                  Cerrar sesión
+                </button>
+              </div>
+            </form>
+
+            <div class="border-top border-secondary-subtle pt-2 mt-1 d-flex flex-column gap-2">
+              <div>
+                <label for="select-vehicle" class="form-label small mb-1">Unidad autorizada (<code>GET /mis-vehiculos</code>)</label>
+                <select id="select-vehicle" class="form-select form-select-sm" disabled>
+                  <option value="1">1 · EXC-RC-01 (por defecto)</option>
+                </select>
+              </div>
+              <div class="d-flex justify-content-between align-items-center small">
+                <span class="text-secondary">Estado RDS: <strong id="val-vehicle-state" class="text-light">Sin consultar</strong></span>
+                <button id="btn-refresh-state" type="button" class="btn btn-xs btn-outline-info btn-sm py-0 px-2" disabled>
+                  Consultar /estado
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Consola diagnóstica -->
+        <section class="card bg-panel border-secondary-subtle flex-grow-1" aria-label="Consola diagnóstica">
+          <div class="card-header bg-transparent border-secondary-subtle d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Consola Diagnóstica (máx. 150 líneas)</span>
+            <button id="btn-clear-log" type="button" class="btn btn-sm btn-outline-secondary py-0 px-2">
+              Limpiar
+            </button>
+          </div>
+          <div class="card-body d-flex flex-column gap-2">
+            <div id="diagnostic-console" class="console-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <div class="small text-secondary">
+              Backend: <a href="https://api-vehiculo-erick.duckdns.org/docs" target="_blank" rel="noopener noreferrer" class="link-info">Swagger /docs</a>
+              · Tokens WSS enmascarados en bitácora.
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-top border-secondary-subtle bg-panel-dark py-3 mt-3">
+    <div class="container-fluid px-3 px-lg-4 text-center small text-secondary">
+      Práctica 5.2 · Electrónica Sensorial para IoT · Erick Alejandro Rojas Trejo · Instituto Tecnológico de Pachuca
+    </div>
+  </footer>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"
+  ></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
